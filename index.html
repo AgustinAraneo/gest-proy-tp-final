@@ -121,14 +121,15 @@ const notesParams=new URLSearchParams(window.location?.search||'');
 const isNotesWindow=notesParams.get('notas')==='1';
 let notesIndex=Math.max(0,Math.min(stages.length-1,parseInt(notesParams.get('diapo')||'0',10)||0));
 let notesChannel=null;
-try{notesChannel=new BroadcastChannel('foodexpress-defensa-v3.1');notesChannel.onmessage=event=>{const data=event.data;if(data?.type==='slide'&&Number.isInteger(data.index)&&data.index>=0&&data.index<stages.length&&isNotesWindow){notesIndex=data.index;renderNotes();$('#notesSync').textContent='Sincronizado con la presentación.'}}}catch{}
+try{notesChannel=new BroadcastChannel('foodexpress-defensa-v3.1');notesChannel.onmessage=event=>{const data=event.data;if(!Number.isInteger(data?.index)||data.index<0||data.index>=stages.length)return;if(data.type==='slide'&&isNotesWindow){notesIndex=data.index;renderNotes();$('#notesSync').textContent='Sincronizado con la presentación.'}else if(data.type==='notes-slide'&&!isNotesWindow){focusIndex=data.index;if(!$('#focusLayer').hidden)renderFocus()}}}catch{}
 function sendSlide(index){if(!isNotesWindow)try{notesChannel?.postMessage({type:'slide',index})}catch{}}
+function sendNotesSlide(index){if(isNotesWindow)try{notesChannel?.postMessage({type:'notes-slide',index})}catch{}}
 function renderNotes(){const s=stages[notesIndex];$('#notesSelect').innerHTML=stages.map((s,i)=>`<option value="${i}" ${i===notesIndex?'selected':''}>${i+1}. ${esc(s.title)} · ${esc(speakers[s.who].short)}</option>`).join('');$('#notesBody').innerHTML=`<div class="eyebrow micro">Diapositiva ${notesIndex+1} / ${stages.length} · ${fmt(s.start)}–${fmt(s.end)}</div><h2>${esc(s.title)}</h2><p class="notesWho">${esc(speakers[s.who].name)} · ${fmt(s.seconds)} asignados</p><div class="ideabox">${esc(s.idea)}</div>${script(s)}${extras(s)}`;$('#notesPrev').disabled=notesIndex===0;$('#notesNext').disabled=notesIndex===stages.length-1}
 function openNotes(){const url=new URL(window.location.href);url.search='';url.searchParams.set('notas','1');url.searchParams.set('diapo',String(focusIndex));url.hash='';const w=window.open(url.toString(),'foodexpress-guion-privado','popup,width=650,height=900');$('#deckStatus').textContent=w?'Guion abierto aparte. Compartí sólo la pestaña de diapositivas.':'El navegador bloqueó la ventana. Permití ventanas emergentes o consultá “Qué decir” en otra pestaña.'}
 $('#openNotes').onclick=openNotes;
-$('#notesSelect').onchange=()=>{notesIndex=Number($('#notesSelect').value);renderNotes()};
-$('#notesPrev').onclick=()=>{if(notesIndex>0){notesIndex--;renderNotes()}};
-$('#notesNext').onclick=()=>{if(notesIndex<stages.length-1){notesIndex++;renderNotes()}};
+$('#notesSelect').onchange=()=>{notesIndex=Number($('#notesSelect').value);renderNotes();sendNotesSlide(notesIndex)};
+$('#notesPrev').onclick=()=>{if(notesIndex>0){notesIndex--;renderNotes();sendNotesSlide(notesIndex)}};
+$('#notesNext').onclick=()=>{if(notesIndex<stages.length-1){notesIndex++;renderNotes();sendNotesSlide(notesIndex)}};
 if(isNotesWindow){document.body.classList.add('notes-window');$('#presenterPanel').hidden=false;document.title='Guion privado · FoodExpress';renderNotes()}
 renderDeckIndex();
 
